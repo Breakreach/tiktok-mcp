@@ -1,0 +1,50 @@
+{
+  "name": "@breakreach/tiktok-mcp",
+  "version": "0.1.0",
+  "description": "TikTok MCP server: publish a video or a photo post, schedule it, read its metrics, from Claude, ChatGPT or Cursor.",
+  "keywords": [
+    "tiktok mcp",
+    "tiktok mcp server",
+    "mcp server",
+    "model context protocol",
+    "tiktok api",
+    "post to tiktok",
+    "schedule tiktok posts",
+    "claude",
+    "chatgpt",
+    "cursor"
+  ],
+  "homepage": "https://github.com/Breakreach/tiktok-mcp",
+  "bugs": "https://github.com/Breakreach/tiktok-mcp/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Breakreach/tiktok-mcp.git"
+  },
+  "license": "MIT",
+  "author": "Breakreach (https://www.breakreach.com)",
+  "type": "module",
+  "bin": {
+    "tiktok-mcp": "dist/index.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc",
+    "smoke": "node scripts/smoke.mjs",
+    "prepublishOnly": "npm run build"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.30.0",
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.8.0"
+  }
+}
