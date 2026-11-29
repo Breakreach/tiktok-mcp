@@ -1,6 +1,6 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
-  "name": "io.github.breakreach/tiktok-mcp",
+  "name": "com.breakreach/tiktok-mcp",
   "title": "TikTok MCP Server",
   "description": "TikTok MCP server: publish a video or a photo post, schedule it, read its metrics, from Claude, ChatGPT or Cursor.",
   "version": "0.1.0",

@@ -34,6 +34,7 @@
   "publishConfig": {
     "access": "public"
   },
+  "mcpName": "com.breakreach/tiktok-mcp",
   "engines": {
     "node": ">=20"
   },
