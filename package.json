@@ -1,6 +1,6 @@
 {
   "name": "@breakreach/tiktok-mcp",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "TikTok MCP server: publish a video or a photo post, schedule it, read its metrics, from Claude, ChatGPT or Cursor.",
   "keywords": [
     "tiktok mcp",

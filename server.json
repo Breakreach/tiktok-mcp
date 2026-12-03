@@ -3,7 +3,7 @@
   "name": "com.breakreach/tiktok-mcp",
   "title": "TikTok MCP Server",
   "description": "TikTok MCP server: publish or schedule a video or a photo post, read its metrics.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "websiteUrl": "https://github.com/Breakreach/tiktok-mcp",
   "repository": {
     "url": "https://github.com/Breakreach/tiktok-mcp",
@@ -22,7 +22,7 @@
     {
       "registryType": "npm",
       "identifier": "@breakreach/tiktok-mcp",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "transport": {
         "type": "stdio"
       },

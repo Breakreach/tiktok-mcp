@@ -5,7 +5,7 @@ import type { Config } from "./types.js";
 export const CONFIG: Config = {
   network: "tiktok",
   label: "TikTok",
-  version: "0.1.0",
+  version: "0.1.1",
   caps: {
     contentHint: "The caption, as it should appear on TikTok.",
     mediaHint: "One video, or up to 35 images for a photo post.",
