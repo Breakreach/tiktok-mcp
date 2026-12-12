@@ -13,6 +13,11 @@ import { basename } from "node:path";
 import { CONFIG } from "./config.js";
 
 const { network, label, version, caps } = CONFIG;
+// The repo is named after what people search for, the API and the tools after
+// what the network is called today: twitter-mcp talks to "x" and posts with post_to_x.
+const platform = CONFIG.platform || network;
+const t = CONFIG.tool || network;
+const accountsNoun = caps.accounts || "accounts";
 
 const BASE_URL = (process.env.BREAKREACH_BASE_URL || "https://api.breakreach.com").replace(/\/+$/, "");
 const WORKSPACE = process.env.BREAKREACH_WORKSPACE || undefined;
@@ -93,12 +98,13 @@ async function api(method: string, path: string, init: { query?: Json; body?: Js
 }
 
 type Account = { id: string; platform: string; displayName: string; warning?: string };
+type Published = { accountId: string; platform: string; platformPostId: string };
 
 /** The accounts of this network only, so the assistant never targets another one. */
 async function accounts(workspace?: string): Promise<Account[]> {
   const res = await api("GET", "/v1/accounts", { query: { workspace } });
   const all = (res.accounts as Account[]) || [];
-  return all.filter((a) => a.platform === network);
+  return all.filter((a) => a.platform === platform);
 }
 
 async function resolveAccountIds(ids: string[] | undefined, workspace?: string): Promise<string[]> {
@@ -106,7 +112,7 @@ async function resolveAccountIds(ids: string[] | undefined, workspace?: string):
   if (!mine.length) {
     throw new Error(
       "No " + label + " account is connected to this Breakreach account. Connect one at " +
-        "https://www.breakreach.com/dashboard, then run this again.",
+        "https://www.breakreach.com/dashboard (Settings → Accounts), then run this again.",
     );
   }
   if (!ids || !ids.length) return mine.map((a) => a.id);
@@ -115,7 +121,7 @@ async function resolveAccountIds(ids: string[] | undefined, workspace?: string):
   if (unknown.length) {
     throw new Error(
       "Not " + label + " accounts on this Breakreach account: " + unknown.join(", ") +
-        ". Call list_" + network + "_accounts first.",
+        ". Call list_" + t + "_accounts first.",
     );
   }
   return ids;
@@ -163,27 +169,41 @@ const workspaceArg = {
 // ── Accounts
 
 tool(
-  "list_" + network + "_accounts",
-  "List " + label + " accounts",
-  "List the " + label + " accounts connected to this Breakreach account, with the id each posting tool needs. " +
-    "Call this first. An account that carries a warning has to be reconnected before it can publish.",
+  "list_" + t + "_accounts",
+  "List " + label + " " + accountsNoun,
+  "List the " + label + " " + accountsNoun + " connected to this Breakreach account, with the id each posting tool needs. " +
+    "Call this first. One that carries a warning has to be reconnected before it can publish.",
   { ...workspaceArg },
   READ,
   async ({ workspace }) => ({ accounts: await accounts(workspace) }),
 );
 
-tool(
-  "get_" + network + "_account_stats",
-  label + " account stats",
-  "Followers and recent reach for each connected " + label + " account, read from " + label + " itself.",
-  { ...workspaceArg },
-  READ,
-  async ({ workspace }) => {
-    const res = await api("GET", "/v1/accounts/stats", { query: { workspace } });
-    const stats = (res.accounts as { platform?: string }[]) || [];
-    return { accounts: stats.filter((a) => a.platform === network) };
-  },
-);
+if (caps.stats !== false) {
+  tool(
+    "get_" + t + "_account_stats",
+    label + " account stats",
+    "Followers and the other account-level numbers " + label + " gives, for each connected one, read from " + label + " itself.",
+    { ...workspaceArg },
+    READ,
+    async ({ workspace }) => {
+      const res = await api("GET", "/v1/accounts/stats", { query: { workspace } });
+      const stats = (res.accounts as { platform?: string }[]) || [];
+      return { accounts: stats.filter((a) => a.platform === platform) };
+    },
+  );
+}
+
+if (caps.boards) {
+  tool(
+    "list_" + t + "_boards",
+    "List " + label + " boards",
+    "The boards of the connected " + label + " account, with the id a pin needs. Call it before posting: " +
+      "a pin always goes on a board.",
+    { ...workspaceArg },
+    READ,
+    async ({ workspace }) => api("GET", "/v1/pinterest-boards", { query: { workspace } }),
+  );
+}
 
 // ── Posting
 
@@ -197,12 +217,13 @@ const postShape = {
     .describe(
       "Public https URLs of the images or video. " +
         (caps.mediaHint || "") +
-        " A local file goes through upload_" + network + "_media first.",
+        " A local file goes through upload_" + t + "_media first.",
     ),
   accountIds: z
     .array(z.string())
     .optional()
-    .describe("Which " + label + " accounts to post to (from list_" + network + "_accounts). Default: all of them."),
+    .describe("Which " + label + " " + accountsNoun + " to post to (from list_" + t + "_accounts). Default: all of them."),
+  ...Object.fromEntries(Object.entries(caps.postFields || {}).map(([name, field]) => [name, field.schema])),
   ...(caps.settings ? { settings: caps.settings } : {}),
   ...workspaceArg,
 };
@@ -212,11 +233,14 @@ function postBody(args: Args): Json {
   if (args.media) body.media = args.media;
   if (args.workspace) body.workspace = args.workspace;
   if (args.settings && caps.settingsKey) body[caps.settingsKey] = args.settings;
+  for (const [name, field] of Object.entries(caps.postFields || {})) {
+    if (args[name] !== undefined) body[field.as] = args[name];
+  }
   return body;
 }
 
 tool(
-  "post_to_" + network,
+  "post_to_" + t,
   "Post to " + label + " now",
   "Publish a post on " + label + " straight away. " +
     (caps.postNote ? caps.postNote + " " : "") +
@@ -230,7 +254,7 @@ tool(
 );
 
 tool(
-  "schedule_" + network + "_post",
+  "schedule_" + t + "_post",
   "Schedule a " + label + " post",
   "Put a post on the " + label + " calendar. Give scheduledAt for a precise time, or useNextSlot to take the next " +
     "free slot in the posting schedule. " + (caps.postNote || ""),
@@ -258,7 +282,7 @@ tool(
 );
 
 tool(
-  "get_next_" + network + "_slot",
+  "get_next_" + t + "_slot",
   "Next free " + label + " slot",
   "The next free time in the posting schedule, so a post lands when the audience is there instead of right now.",
   { ...workspaceArg },
@@ -267,7 +291,7 @@ tool(
 );
 
 tool(
-  "upload_" + network + "_media",
+  "upload_" + t + "_media",
   "Upload a file for " + label,
   "Upload a local image or video to Breakreach storage and get back the https URL to pass as media. " +
     "Use it for any file that is not already on a public URL.",
@@ -285,7 +309,7 @@ tool(
 );
 
 tool(
-  "list_" + network + "_posts",
+  "list_" + t + "_posts",
   "List " + label + " posts",
   "The posts Breakreach holds for " + label + ": drafts, scheduled, published and failed, with their ids.",
   {
@@ -304,34 +328,78 @@ tool(
   },
 );
 
-tool(
-  "get_" + network + "_post_metrics",
-  label + " post metrics",
-  "Views, likes, comments and shares for one post, read from " + label + ". Pass refresh to fetch them again " +
-    "rather than use the stored ones.",
-  {
-    postId: z.string().describe("Breakreach post id, from list_" + network + "_posts"),
-    refresh: z.boolean().optional(),
-    ...workspaceArg,
-  },
-  READ,
-  async ({ postId, refresh, workspace }) =>
-    api("GET", "/v1/posts/" + encodeURIComponent(postId) + "/metrics", { query: { refresh, workspace } }),
-);
-
-if (caps.insights) {
+if (caps.metrics !== false) {
   tool(
-    "get_" + network + "_insights",
-    label + " post insights",
-    "The full " + label + " insights for one published post: reach, impressions, saves, profile activity.",
+    "get_" + t + "_post_metrics",
+    label + " post metrics",
+    "Views, likes, comments and shares for one post, read from " + label + ". Pass refresh to fetch them again " +
+      "rather than use the stored ones.",
     {
-      accountId: z.string().describe("From list_" + network + "_accounts"),
-      postId: z.string().describe("Breakreach post id"),
+      postId: z.string().describe("Breakreach post id, from list_" + t + "_posts"),
+      refresh: z.boolean().optional(),
       ...workspaceArg,
     },
     READ,
-    async ({ accountId, postId, workspace }) =>
-      api("GET", "/v1/post-insights", { query: { accountId, postId, workspace } }),
+    async ({ postId, refresh, workspace }) => {
+      const res = await api("GET", "/v1/posts/" + encodeURIComponent(postId) + "/metrics", {
+        query: { refresh, workspace },
+      });
+      const everywhere = (res.perPlatform as Published[]) || [];
+      const here = everywhere.filter((p) => p.platform === platform);
+      // One Breakreach post can go out on several networks, and its totals add them up
+      if (everywhere.length === here.length) return { ...res, perPlatform: here };
+      return {
+        ...res,
+        perPlatform: here,
+        note:
+          "This post also went out on other networks, and these totals add them up." +
+          (caps.insights ? " For " + label + " alone, call get_" + t + "_insights with the same postId." : ""),
+      };
+    },
+  );
+}
+
+if (caps.insights) {
+  tool(
+    "get_" + t + "_insights",
+    label + " post insights",
+    "Everything " + label + " reports about one published post, for " + label + " alone: views or reach, " +
+      "reactions, and what else the network gives for that kind of post.",
+    {
+      postId: z
+        .string()
+        .describe("Breakreach post id from list_" + t + "_posts, or " + label + "'s own id of the post"),
+      accountId: z
+        .string()
+        .optional()
+        .describe("From list_" + t + "_accounts. Only needed with " + label + "'s own post id, when several are connected"),
+      ...workspaceArg,
+    },
+    READ,
+    async ({ postId, accountId, workspace }) => {
+      // A Breakreach post id is turned into the network's own, which is what the insights are filed under
+      if (/^[0-9a-f]{24}$/i.test(postId)) {
+        const res = await api("GET", "/v1/posts/" + postId + "/metrics", { query: { workspace } });
+        const here = ((res.perPlatform as Published[]) || []).filter(
+          (p) => p.platform === platform && (!accountId || String(p.accountId) === accountId),
+        );
+        if (!here.length) {
+          throw new Error("This post has not been published on " + label + ", so there is nothing to read yet.");
+        }
+        return api("GET", "/v1/post-insights", {
+          query: { accountId: String(here[0].accountId), postId: here[0].platformPostId, workspace },
+        });
+      }
+      let account = accountId;
+      if (!account) {
+        const mine = await accounts(workspace);
+        if (mine.length !== 1) {
+          throw new Error("Give accountId (from list_" + t + "_accounts) along with " + label + "'s own post id.");
+        }
+        account = mine[0].id;
+      }
+      return api("GET", "/v1/post-insights", { query: { accountId: account, postId, workspace } });
+    },
   );
 }
 
@@ -339,31 +407,33 @@ if (caps.insights) {
 
 if (caps.comments) {
   tool(
-    "list_" + network + "_comments",
+    "list_" + t + "_comments",
     "Recent " + label + " comments",
-    "The recent comments on your " + label + " posts, newest first, with the comment id needed to reply.",
+    "The recent comments on your " + label + " posts, newest first" +
+      (caps.comments === "read" ? "." : ", with the comment id needed to reply."),
     {
-      accountId: z.string().optional().describe("Only this account. Default: every connected " + label + " account"),
+      accountId: z.string().optional().describe("Only this one. Default: every connected " + label + " account"),
       ...workspaceArg,
     },
     READ,
-    async ({ accountId, workspace }) =>
-      api("GET", "/v1/comments", { query: { platform: network, accountId, workspace } }),
+    async ({ accountId, workspace }) => api("GET", "/v1/comments", { query: { platform, accountId, workspace } }),
   );
+}
 
+if (caps.comments === true) {
   tool(
-    "reply_to_" + network + "_comment",
+    "reply_to_" + t + "_comment",
     "Reply to a " + label + " comment",
     "Publish a public reply under a " + label + " comment, from the connected account.",
     {
-      accountId: z.string().describe("From list_" + network + "_accounts"),
-      commentId: z.string().describe("From list_" + network + "_comments"),
+      accountId: z.string().describe("From list_" + t + "_accounts"),
+      commentId: z.string().describe("From list_" + t + "_comments"),
       message: z.string().describe("The reply, as it will appear publicly"),
       ...workspaceArg,
     },
     WRITE,
     async ({ accountId, commentId, message, workspace }) =>
-      api("POST", "/v1/comments/reply", { body: { accountId, platform: network, commentId, message, workspace } }),
+      api("POST", "/v1/comments/reply", { body: { accountId, platform, commentId, message, workspace } }),
   );
 }
 
@@ -371,7 +441,7 @@ if (caps.comments) {
 
 if (caps.dms) {
   tool(
-    "list_" + network + "_conversations",
+    "list_" + t + "_conversations",
     label + " inbox",
     "The " + label + " direct-message conversations of the connected accounts, newest first.",
     {
@@ -380,15 +450,15 @@ if (caps.dms) {
     },
     READ,
     async ({ accountId, workspace }) =>
-      api("GET", "/v1/inbox", { query: { platform: network, accountId, workspace } }),
+      api("GET", "/v1/inbox", { query: { platform, accountId, workspace } }),
   );
 
   tool(
-    "get_" + network + "_conversation",
+    "get_" + t + "_conversation",
     "Read a " + label + " conversation",
     "The messages of one " + label + " conversation, oldest first.",
     {
-      conversationId: z.string().describe("From list_" + network + "_conversations"),
+      conversationId: z.string().describe("From list_" + t + "_conversations"),
       accountId: z.string().describe("The connected account the conversation belongs to"),
       ...workspaceArg,
     },
@@ -398,12 +468,12 @@ if (caps.dms) {
   );
 
   tool(
-    "send_" + network + "_dm",
+    "send_" + t + "_dm",
     "Send a " + label + " DM",
     label + " only allows a reply within 24 hours of the person's last message, or one message after that, " +
       "so send it while the conversation is open.",
     {
-      conversationId: z.string().describe("From list_" + network + "_conversations"),
+      conversationId: z.string().describe("From list_" + t + "_conversations"),
       accountId: z.string(),
       message: z.string(),
       ...workspaceArg,

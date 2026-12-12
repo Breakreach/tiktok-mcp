@@ -5,7 +5,7 @@ import type { Config } from "./types.js";
 export const CONFIG: Config = {
   network: "tiktok",
   label: "TikTok",
-  version: "0.1.1",
+  version: "0.2.0",
   caps: {
     contentHint: "The caption, as it should appear on TikTok.",
     mediaHint: "One video, or up to 35 images for a photo post.",
@@ -24,5 +24,16 @@ export const CONFIG: Config = {
       })
       .optional()
       .describe("TikTok publishing options"),
+    postFields: {
+      aiGenerated: {
+        as: "aiGenerated",
+        schema: z
+          .boolean()
+          .optional()
+          .describe(
+            "Set true when the media is AI-generated or realistically altered (an AI avatar, a synthetic voice, a generated scene). The post then carries TikTok's AI-generated label.",
+          ),
+      },
+    },
   },
 };
